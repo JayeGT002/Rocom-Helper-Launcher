@@ -5,21 +5,18 @@
 }
 
 :root {
-  --bg: #0f1117;
-  --surface: #1a1d27;
-  --surface-hover: #232734;
-  --border: #2a2e3c;
-  --primary: #4f8cff;
-  --primary-hover: #3a78f0;
-  --primary-glow: rgba(79, 140, 255, 0.25);
-  --accent: #00d4aa;
-  --danger: #ff4757;
-  --warning: #ffa502;
-  --text: #e4e7ef;
-  --text-dim: #8892a6;
-  --text-faint: #5a6378;
-  --radius: 10px;
-  --shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+  --bg: #0d0d0d;
+  --surface: #181818;
+  --surface-hover: #222222;
+  --border: #2a2a2a;
+  --border-light: #333333;
+  --text: #d0d0d0;
+  --text-dim: #707070;
+  --text-faint: #454545;
+  --accent: #ffffff;
+  --accent-dim: #a0a0a0;
+  --radius: 6px;
+  --shadow: 0 2px 16px rgba(0, 0, 0, 0.5);
 }
 
 html, body, #app {
@@ -33,16 +30,17 @@ body {
   color: var(--text);
   user-select: none;
   -webkit-font-smoothing: antialiased;
+  font-size: 13px;
 }
 
 ::-webkit-scrollbar {
-  width: 6px;
+  width: 5px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--border);
+  background: var(--border-light);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {

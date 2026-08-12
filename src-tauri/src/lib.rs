@@ -2,7 +2,22 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
+
+// ─── Constants ────────────────────────────────────────────────
+
+const REPO_OWNER: &str = "h3110w0r1d-y";
+const REPO_NAME: &str = "rocom-helper";
+const ATOM_FEED_URL: &str = "https://github.com/h3110w0r1d-y/rocom-helper/releases.atom";
+
+/// Mirror sources tested as available (prefix + original URL)
+const MIRROR_SOURCES: &[&str] = &[
+    "",
+    "https://ghfast.top/",
+    "https://gh-proxy.com/",
+    "https://ghproxy.net/",
+];
 
 // ─── Data Structures ──────────────────────────────────────────
 
@@ -16,8 +31,7 @@ struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        let store = dirs::home_dir()
-            .unwrap_or_else(|| PathBuf::from("."));
+        let store = dirs::home_dir().unwrap_or_else(|| PathBuf::from("."));
         Settings {
             game_path: String::new(),
             wegame_path: String::new(),
@@ -25,20 +39,6 @@ impl Default for Settings {
             ask_before_update: true,
         }
     }
-}
-
-#[derive(Serialize, Deserialize, Debug)]
-struct GitHubAsset {
-    name: String,
-    browser_download_url: String,
-    size: u64,
-}
-
-#[derive(Serialize, Deserialize, Debug)]
-struct GitHubRelease {
-    tag_name: String,
-    #[serde(default)]
-    assets: Vec<GitHubAsset>,
 }
 
 #[derive(Serialize, Clone)]
@@ -72,8 +72,6 @@ fn get_settings_path(app: &AppHandle) -> PathBuf {
 }
 
 fn get_store_dir(settings: &Settings) -> PathBuf {
-    // Always append a "RocomHelper" subfolder to prevent accidental deletion
-    // of the launcher itself when the user sets the path to the same directory
     let p = PathBuf::from(&settings.store_path).join("RocomHelper");
     let _ = fs::create_dir_all(&p);
     p
@@ -92,7 +90,6 @@ fn get_local_version(store_dir: &PathBuf) -> Option<String> {
 }
 
 fn find_helper_exe(store_dir: &PathBuf) -> Option<PathBuf> {
-    // Look for roco_helper*.exe in the store directory
     if let Ok(entries) = fs::read_dir(store_dir) {
         let mut exes: Vec<PathBuf> = entries
             .filter_map(|e| e.ok())
@@ -144,26 +141,178 @@ fn load_settings_from_file(app: &AppHandle) -> Settings {
     }
 }
 
-async fn fetch_latest_release() -> Result<GitHubRelease, String> {
+/// Fetch latest version tag from GitHub Atom Feed (no API rate limit)
+async fn fetch_latest_version_atom() -> Result<String, String> {
     let client = reqwest::Client::builder()
         .user_agent("RocomHelper-Launcher/1.0")
+        .timeout(Duration::from_secs(15))
         .build()
         .map_err(|e| format!("创建HTTP客户端失败: {}", e))?;
 
     let resp = client
-        .get("https://api.github.com/repos/h3110w0r1d-y/rocom-helper/releases/latest")
-        .header("Accept", "application/vnd.github.v3+json")
+        .get(ATOM_FEED_URL)
         .send()
         .await
-        .map_err(|e| format!("请求GitHub API失败: {}", e))?;
+        .map_err(|e| format!("请求Atom Feed失败: {}", e))?;
 
     if !resp.status().is_success() {
-        return Err(format!("GitHub API返回错误状态: {}", resp.status()));
+        return Err(format!("Atom Feed返回错误状态: {}", resp.status()));
     }
 
-    resp.json::<GitHubRelease>()
+    let body = resp.text().await.map_err(|e| format!("读取响应失败: {}", e))?;
+
+    // Simple XML parse: find first <entry>, extract <title>
+    let entry_start = body
+        .find("<entry>")
+        .ok_or_else(|| "Atom Feed中未找到entry".to_string())?;
+    let entry_rest = &body[entry_start..];
+    let entry_end = entry_rest
+        .find("</entry>")
+        .ok_or_else(|| "Atom Feed中未找到entry结束".to_string())?;
+    let entry = &entry_rest[..entry_end];
+
+    let title_start = entry
+        .find("<title>")
+        .ok_or_else(|| "Atom Feed中未找到title".to_string())?;
+    let title_rest = &entry[title_start + 7..];
+    let title_end = title_rest
+        .find("</title>")
+        .ok_or_else(|| "Atom Feed中未找到title结束".to_string())?;
+
+    Ok(title_rest[..title_end].trim().to_string())
+}
+
+/// Construct the download URL from a version tag
+fn construct_download_url(version: &str) -> String {
+    format!(
+        "https://github.com/{}/{}/releases/download/{}/roco_helper-{}.exe",
+        REPO_OWNER, REPO_NAME, version, version
+    )
+}
+
+/// Test all mirror sources and return them sorted by latency (fastest first)
+async fn test_and_rank_sources(
+    base_url: &str,
+    app: &AppHandle,
+) -> Vec<(String, String, u64)> {
+    // (name, prefix, latency_ms)
+
+    let client = match reqwest::Client::builder()
+        .user_agent("RocomHelper-Launcher/1.0")
+        .timeout(Duration::from_secs(8))
+        .build()
+    {
+        Ok(c) => c,
+        Err(_) => return vec![],
+    };
+
+    let mut sources: Vec<(String, String, u64)> = Vec::new();
+
+    for &prefix in MIRROR_SOURCES {
+        let full_url = format!("{}{}", prefix, base_url);
+        let name = if prefix.is_empty() {
+            "直连GitHub".to_string()
+        } else {
+            prefix
+                .trim_end_matches('/')
+                .trim_start_matches("https://")
+                .to_string()
+        };
+
+        let start = Instant::now();
+        let req = client.head(&full_url).send();
+        match tokio::time::timeout(Duration::from_secs(8), req).await {
+            Ok(Ok(resp)) if resp.status().is_success() => {
+                let ms = start.elapsed().as_millis() as u64;
+                sources.push((name, prefix.to_string(), ms));
+            }
+            _ => {
+                log_to_frontend(&app, "info", &format!("加速源 {} 不可用，跳过", name));
+            }
+        }
+    }
+
+    sources.sort_by_key(|s| s.2);
+    sources
+}
+
+/// Download file from a specific source URL with progress reporting
+async fn download_from_url(
+    url: &str,
+    dest_path: &PathBuf,
+    total_size: u64,
+    app: &AppHandle,
+) -> Result<(), String> {
+    let client = reqwest::Client::builder()
+        .user_agent("RocomHelper-Launcher/1.0")
+        .timeout(Duration::from_secs(300))
+        .build()
+        .map_err(|e| format!("创建HTTP客户端失败: {}", e))?;
+
+    let resp = client
+        .get(url)
+        .send()
         .await
-        .map_err(|e| format!("解析GitHub响应失败: {}", e))
+        .map_err(|e| format!("下载请求失败: {}", e))?;
+
+    if !resp.status().is_success() {
+        return Err(format!("下载失败，HTTP状态: {}", resp.status()));
+    }
+
+    // Try to get content length if not provided
+    let total = if total_size > 0 {
+        total_size
+    } else {
+        resp.content_length().unwrap_or(0)
+    };
+
+    use futures_util::StreamExt;
+    use tokio::io::AsyncWriteExt;
+
+    let mut stream = resp.bytes_stream();
+    let mut file = tokio::fs::File::create(dest_path)
+        .await
+        .map_err(|e| format!("创建文件失败: {}", e))?;
+
+    let mut downloaded: u64 = 0;
+    let mut last_report: u64 = 0;
+
+    while let Some(chunk_result) = stream.next().await {
+        let chunk = chunk_result.map_err(|e| format!("下载数据块失败: {}", e))?;
+
+        file.write_all(&chunk)
+            .await
+            .map_err(|e| format!("写入文件失败: {}", e))?;
+
+        downloaded += chunk.len() as u64;
+
+        if downloaded - last_report >= 1_048_576 || (total > 0 && downloaded == total) {
+            let percent = if total > 0 {
+                (downloaded as f64 / total as f64 * 100.0) as u32
+            } else {
+                0
+            };
+            log_to_frontend(
+                app,
+                "info",
+                &format!("下载进度: {}% ({:.1} MB)", percent, downloaded as f64 / 1_048_576.0),
+            );
+            let _ = app.emit(
+                "download-progress",
+                DownloadProgress {
+                    downloaded,
+                    total,
+                },
+            );
+            last_report = downloaded;
+        }
+    }
+
+    file.flush()
+        .await
+        .map_err(|e| format!("文件写入完成失败: {}", e))?;
+
+    Ok(())
 }
 
 // ─── Tauri Commands ───────────────────────────────────────────
@@ -175,14 +324,10 @@ async fn check_version(app: AppHandle) -> Result<VersionInfo, String> {
 
     let local = get_local_version(&store_dir);
 
-    let latest = match fetch_latest_release().await {
-        Ok(release) => {
-            log_to_frontend(
-                &app,
-                "info",
-                &format!("GitHub最新版本: {}", release.tag_name),
-            );
-            Some(release.tag_name)
+    let latest = match fetch_latest_version_atom().await {
+        Ok(version) => {
+            log_to_frontend(&app, "info", &format!("Atom Feed最新版本: {}", version));
+            Some(version)
         }
         Err(e) => {
             log_to_frontend(&app, "error", &format!("获取最新版本失败: {}", e));
@@ -198,144 +343,115 @@ async fn download_helper(app: AppHandle) -> Result<(), String> {
     let settings = load_settings_from_file(&app);
     let store_dir = get_store_dir(&settings);
 
-    log_to_frontend(&app, "info", "正在获取版本信息...");
-    let release = fetch_latest_release()
+    // Step 1: Get latest version from Atom Feed
+    log_to_frontend(&app, "info", "正在获取版本信息 (Atom Feed)...");
+    let version = fetch_latest_version_atom()
         .await
         .map_err(|e| {
             log_to_frontend(&app, "error", &format!("获取版本信息失败: {}", e));
             e
         })?;
 
-    let version = release.tag_name.clone();
+    log_to_frontend(&app, "info", &format!("目标版本: {}", version));
 
-    // Find the main .exe asset
-    let asset = release
-        .assets
-        .iter()
-        .find(|a| a.name.to_lowercase().ends_with(".exe"))
-        .or_else(|| release.assets.first())
-        .ok_or_else(|| {
-            let msg = "未找到可下载的文件".to_string();
-            log_to_frontend(&app, "error", &msg);
-            msg
-        })?;
-
-    let download_url = asset.browser_download_url.clone();
-    let file_name = asset.name.clone();
-    let total_size = asset.size;
+    // Step 2: Construct download URL
+    let base_url = construct_download_url(&version);
+    let file_name = format!("roco_helper-{}.exe", version);
     let dest_path = store_dir.join(&file_name);
 
-    log_to_frontend(
-        &app,
-        "info",
-        &format!("开始下载 {} ({:.1} MB)...", file_name, total_size as f64 / 1_048_576.0),
-    );
+    // Step 3: Test mirror sources and rank by speed
+    log_to_frontend(&app, "info", "正在测试下载源速度...");
+    let sources = test_and_rank_sources(&base_url, &app).await;
 
-    // Download with progress
-    let client = reqwest::Client::builder()
-        .user_agent("RocomHelper-Launcher/1.0")
-        .build()
-        .map_err(|e| format!("创建HTTP客户端失败: {}", e))?;
-
-    let resp = client
-        .get(&download_url)
-        .send()
-        .await
-        .map_err(|e| {
-            let msg = format!("下载请求失败: {}", e);
-            log_to_frontend(&app, "error", &msg);
-            msg
-        })?;
-
-    if !resp.status().is_success() {
-        let msg = format!("下载失败，HTTP状态: {}", resp.status());
+    if sources.is_empty() {
+        let msg = "所有下载源均不可用".to_string();
         log_to_frontend(&app, "error", &msg);
         return Err(msg);
     }
 
-    // Stream the download to file
-    use futures_util::StreamExt;
-    use tokio::io::AsyncWriteExt;
+    let source_list: Vec<String> = sources
+        .iter()
+        .map(|(name, _, ms)| format!("{} ({}ms)", name, ms))
+        .collect();
+    log_to_frontend(&app, "info", &format!("可用下载源: {}", source_list.join(", ")));
 
-    let mut stream = resp.bytes_stream();
-    let mut file = tokio::fs::File::create(&dest_path)
-        .await
-        .map_err(|e| {
-            let msg = format!("创建文件失败: {}", e);
-            log_to_frontend(&app, "error", &msg);
-            msg
-        })?;
+    // Step 4: Try each source in order of speed
+    let mut last_error = String::new();
 
-    let mut downloaded: u64 = 0;
-    let mut last_report = 0u64;
+    for (idx, (name, prefix, _ms)) in sources.iter().enumerate() {
+        let full_url = format!("{}{}", prefix, base_url);
+        log_to_frontend(
+            &app,
+            "info",
+            &format!("[{}/{}] 尝试从 {} 下载...", idx + 1, sources.len(), name),
+        );
 
-    while let Some(chunk_result) = stream.next().await {
-        let chunk = chunk_result.map_err(|e| {
-            let msg = format!("下载数据块失败: {}", e);
-            log_to_frontend(&app, "error", &msg);
-            msg
-        })?;
+        // Get file size from HEAD request for progress display
+        let total_size = {
+            let client = reqwest::Client::builder()
+                .user_agent("RocomHelper-Launcher/1.0")
+                .timeout(Duration::from_secs(10))
+                .build()
+                .map_err(|e| format!("创建HTTP客户端失败: {}", e))?;
 
-        file.write_all(&chunk)
-            .await
-            .map_err(|e| format!("写入文件失败: {}", e))?;
+            match client.head(&full_url).send().await {
+                Ok(resp) if resp.status().is_success() => resp.content_length().unwrap_or(0),
+                _ => 0,
+            }
+        };
 
-        downloaded += chunk.len() as u64;
-
-        // Report progress every 1MB
-        if downloaded - last_report >= 1_048_576 || downloaded == total_size {
-            let percent = if total_size > 0 {
-                (downloaded as f64 / total_size as f64 * 100.0) as u32
-            } else {
-                0
-            };
+        if total_size > 0 {
             log_to_frontend(
                 &app,
                 "info",
-                &format!("下载进度: {}% ({:.1} MB)", percent, downloaded as f64 / 1_048_576.0),
+                &format!("文件大小: {:.1} MB", total_size as f64 / 1_048_576.0),
             );
-            let _ = app.emit(
-                "download-progress",
-                DownloadProgress {
-                    downloaded,
-                    total: total_size,
-                },
-            );
-            last_report = downloaded;
         }
-    }
 
-    file.flush()
-        .await
-        .map_err(|e| format!("文件写入完成失败: {}", e))?;
+        match download_from_url(&full_url, &dest_path, total_size, &app).await {
+            Ok(()) => {
+                // Write version file
+                let version_path = get_version_file(&store_dir);
+                fs::write(&version_path, &version)
+                    .map_err(|e| format!("写入版本文件失败: {}", e))?;
 
-    // Write version file
-    let version_path = get_version_file(&store_dir);
-    fs::write(&version_path, &version).map_err(|e| format!("写入版本文件失败: {}", e))?;
-
-    // Clean up old exe files (keep only the latest)
-    if let Ok(entries) = fs::read_dir(&store_dir) {
-        for entry in entries.filter_map(|e| e.ok()) {
-            let path = entry.path();
-            if path.extension().map(|e| e.eq_ignore_ascii_case("exe")).unwrap_or(false)
-                && path != dest_path
-            {
-                let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-                if name.to_lowercase().contains("roco") || name.to_lowercase().contains("helper") {
-                    let _ = fs::remove_file(&path);
-                    log_to_frontend(&app, "info", &format!("清理旧文件: {}", name));
+                // Clean up old exe files
+                if let Ok(entries) = fs::read_dir(&store_dir) {
+                    for entry in entries.filter_map(|e| e.ok()) {
+                        let path = entry.path();
+                        if path.extension().map(|e| e.eq_ignore_ascii_case("exe")).unwrap_or(false)
+                            && path != dest_path
+                        {
+                            let n = path
+                                .file_name()
+                                .map(|n| n.to_string_lossy().to_string())
+                                .unwrap_or_default();
+                            if n.to_lowercase().contains("roco")
+                                || n.to_lowercase().contains("helper")
+                            {
+                                let _ = fs::remove_file(&path);
+                                log_to_frontend(&app, "info", &format!("清理旧文件: {}", n));
+                            }
+                        }
+                    }
                 }
+
+                log_to_frontend(
+                    &app,
+                    "success",
+                    &format!("下载完成: {} ({}) via {}", file_name, version, name),
+                );
+                return Ok(());
+            }
+            Err(e) => {
+                log_to_frontend(&app, "warning", &format!("{} 下载失败: {}", name, e));
+                last_error = e;
+                // Try next source
             }
         }
     }
 
-    log_to_frontend(
-        &app,
-        "success",
-        &format!("下载完成: {} ({})", file_name, version),
-    );
-
-    Ok(())
+    Err(format!("所有下载源均失败，最后错误: {}", last_error))
 }
 
 #[tauri::command]
@@ -349,11 +465,7 @@ async fn launch_rocom(app: AppHandle) -> Result<(), String> {
         msg
     })?;
 
-    log_to_frontend(
-        &app,
-        "info",
-        &format!("启动 Rocom Helper: {}", exe.display()),
-    );
+    log_to_frontend(&app, "info", &format!("启动 Rocom Helper: {}", exe.display()));
 
     Command::new(&exe)
         .spawn()
@@ -409,16 +521,12 @@ async fn test_github_connectivity(app: AppHandle) -> Result<bool, String> {
     log_to_frontend(&app, "info", "正在测试 GitHub 连通性...");
     let client = reqwest::Client::builder()
         .user_agent("RocomHelper-Launcher/1.0")
-        .timeout(std::time::Duration::from_secs(10))
+        .timeout(Duration::from_secs(10))
         .build()
         .map_err(|e| format!("创建HTTP客户端失败: {}", e))?;
 
-    match client
-        .get("https://api.github.com")
-        .header("Accept", "application/vnd.github.v3+json")
-        .send()
-        .await
-    {
+    // Test Atom Feed URL instead of API (no rate limit)
+    match client.get(ATOM_FEED_URL).send().await {
         Ok(resp) => {
             if resp.status().is_success() {
                 log_to_frontend(&app, "success", "GitHub 连通性测试通过");
@@ -446,12 +554,14 @@ fn delete_helper(app: AppHandle) -> Result<(), String> {
 
     let mut deleted_any = false;
 
-    // Delete exe files
     if let Ok(entries) = fs::read_dir(&store_dir) {
         for entry in entries.filter_map(|e| e.ok()) {
             let path = entry.path();
             if path.extension().map(|e| e.eq_ignore_ascii_case("exe")).unwrap_or(false) {
-                let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                let name = path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_default();
                 if name.to_lowercase().contains("roco") || name.to_lowercase().contains("helper") {
                     match fs::remove_file(&path) {
                         Ok(_) => {
@@ -467,7 +577,6 @@ fn delete_helper(app: AppHandle) -> Result<(), String> {
         }
     }
 
-    // Delete version file
     let version_path = get_version_file(&store_dir);
     if version_path.exists() {
         let _ = fs::remove_file(&version_path);

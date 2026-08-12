@@ -13,11 +13,11 @@
     "windows": [
       {
         "title": "Rocom Helper Launcher",
-        "width": 820,
-        "height": 540,
+        "width": 640,
+        "height": 400,
         "resizable": true,
-        "minWidth": 680,
-        "minHeight": 440,
+        "minWidth": 540,
+        "minHeight": 340,
         "center": true,
         "decorations": true,
         "transparent": false
