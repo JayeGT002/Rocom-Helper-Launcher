@@ -25,27 +25,38 @@
     <!-- Main -->
     <div class="main">
       <div class="left">
-        <button class="btn primary" @click="launchAll" :disabled="busy">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-          启动游戏 / WeGame
-        </button>
-        <button class="btn" @click="launchRocomOnly" :disabled="busy">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg>
-          仅启动 Helper
-        </button>
-        <transition name="fade">
-          <button v-if="needUpdate" class="btn accent" @click="doUpdate" :disabled="busy">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7,10 12,15 17,10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            更新到 {{ status.latest }}
+        <div class="btn-group">
+          <button class="btn primary" @click="launchAll" :disabled="busy">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            启动游戏 / WeGame
           </button>
-        </transition>
-        <button class="btn" @click="redownload" :disabled="busy">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"/><path d="M20.49 15a9 9 0 0 1-14.85 3.36L1 14"/></svg>
-          重新下载
-        </button>
-        <div class="busy" v-if="busy">
-          <div class="spin"></div>
-          <span>{{ busyText }}</span>
+          <button class="btn" @click="launchRocomOnly" :disabled="busy">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg>
+            仅启动 Helper
+          </button>
+          <transition name="fade">
+            <button v-if="needUpdate" class="btn accent" @click="doUpdate" :disabled="busy">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7,10 12,15 17,10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              更新到 {{ status.latest }}
+            </button>
+          </transition>
+          <button class="btn" @click="redownload" :disabled="busy">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"/><path d="M20.49 15a9 9 0 0 1-14.85 3.36L1 14"/></svg>
+            重新下载
+          </button>
+          <div class="busy" v-if="busy">
+            <div class="spin"></div>
+            <span>{{ busyText }}</span>
+          </div>
+        </div>
+
+        <!-- Release info from Atom Feed -->
+        <div class="release-card" v-if="status.notes">
+          <div class="release-head">
+            <span class="release-title">更新日志</span>
+            <span class="release-date" v-if="status.updated">{{ formatDate(status.updated) }}</span>
+          </div>
+          <div class="release-notes" v-html="status.notes"></div>
         </div>
       </div>
 
@@ -124,10 +135,15 @@ const logBox = ref(null);
 const logs = ref([]);
 const githubOk = ref(null);
 
-const status = reactive({ latest: null, local: null });
+const status = reactive({ latest: null, local: null, updated: null, notes: null });
 const settings = reactive({ game_path: "", wegame_path: "", store_path: "", ask_before_update: true });
 
 const needUpdate = computed(() => status.latest && status.latest !== status.local);
+
+function formatDate(iso) {
+  if (!iso) return "";
+  return iso.substring(0, 10);
+}
 
 function addLog(level, msg) {
   const now = new Date();
@@ -142,6 +158,8 @@ async function checkVersion() {
     const res = await invoke("check_version");
     status.latest = res.latest;
     status.local = res.local;
+    status.updated = res.updated;
+    status.notes = res.notes;
     if (res.local) addLog("info", `本地: ${res.local}`);
     if (res.latest) addLog("info", `最新: ${res.latest}`);
     if (res.latest && !res.local) addLog("warning", "未安装，需要下载");
@@ -271,18 +289,18 @@ onMounted(async () => {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--text-faint);
+  background: var(--border);
   flex-shrink: 0;
 }
-.dot.ok { background: #c0c0c0; }
-.dot.fail { background: #606060; }
+.dot.ok { background: #1a1a1a; }
+.dot.fail { background: var(--text-faint); }
 .ver {
   font-size: 12px;
-  color: var(--accent-dim);
-  font-weight: 500;
+  color: var(--text);
+  font-weight: 600;
 }
-.ver.local { color: var(--text-dim); }
-.ver.missing { color: var(--text-dim); font-style: italic; }
+.ver.local { color: var(--text-dim); font-weight: 400; }
+.ver.missing { color: var(--text-faint); font-style: italic; }
 .ver.dim { color: var(--text-faint); }
 .arrow { color: var(--text-faint); font-size: 11px; }
 .icon-btn {
@@ -297,7 +315,7 @@ onMounted(async () => {
   transition: all 0.15s;
 }
 .icon-btn:hover:not(:disabled) {
-  color: var(--accent);
+  color: var(--text);
   background: var(--surface-hover);
 }
 .icon-btn:disabled { opacity: 0.3; cursor: not-allowed; }
@@ -313,11 +331,17 @@ onMounted(async () => {
 
 /* Left panel */
 .left {
-  flex: 0 0 180px;
+  flex: 0 0 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.btn-group {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  justify-content: center;
+  flex-shrink: 0;
 }
 .btn {
   display: flex;
@@ -335,25 +359,26 @@ onMounted(async () => {
 }
 .btn:hover:not(:disabled) {
   background: var(--surface-hover);
-  border-color: var(--border-light);
+  border-color: var(--text-faint);
 }
 .btn:disabled { opacity: 0.3; cursor: not-allowed; }
 .btn.primary {
   background: var(--accent);
-  color: #000;
+  color: #fff;
   border-color: var(--accent);
   font-weight: 600;
 }
 .btn.primary:hover:not(:disabled) {
-  background: #c0c0c0;
+  background: #333;
 }
 .btn.accent {
-  border-color: var(--text-dim);
+  border-color: var(--accent);
   color: var(--accent);
+  font-weight: 600;
 }
 .btn.accent:hover:not(:disabled) {
-  background: var(--surface-hover);
-  border-color: var(--accent-dim);
+  background: var(--accent);
+  color: #fff;
 }
 
 .busy {
@@ -362,17 +387,74 @@ onMounted(async () => {
   gap: 6px;
   color: var(--text-dim);
   font-size: 11px;
-  padding: 4px 0;
+  padding: 2px 0;
 }
 .spin {
   width: 12px;
   height: 12px;
-  border: 2px solid var(--border-light);
-  border-top-color: var(--accent-dim);
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
   border-radius: 50%;
   animation: spin 0.7s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* Release info card */
+.release-card {
+  flex: 1;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  min-height: 0;
+}
+.release-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.release-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.release-date {
+  font-size: 10px;
+  color: var(--text-faint);
+}
+.release-notes {
+  font-size: 11px;
+  line-height: 1.8;
+  color: var(--text-dim);
+}
+.release-notes :deep(ul) {
+  list-style: none;
+  padding: 0;
+}
+.release-notes :deep(li) {
+  padding: 2px 0 2px 12px;
+  position: relative;
+}
+.release-notes :deep(li)::before {
+  content: "·";
+  position: absolute;
+  left: 4px;
+  color: var(--text-faint);
+}
+.release-notes :deep(a) {
+  color: var(--accent-dim);
+  text-decoration: none;
+}
+.release-notes :deep(code) {
+  background: var(--surface-hover);
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 10px;
+}
 
 /* Right panel */
 .right {
@@ -380,7 +462,7 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-light);
   border-radius: var(--radius);
   overflow: hidden;
   min-width: 0;
@@ -390,7 +472,7 @@ onMounted(async () => {
   align-items: center;
   justify-content: space-between;
   padding: 5px 10px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-light);
   font-size: 11px;
   color: var(--text-dim);
 }
@@ -421,9 +503,9 @@ onMounted(async () => {
 }
 .log-time { color: var(--text-faint); flex-shrink: 0; }
 .log-msg { color: var(--text-dim); }
-.log-line.success .log-msg { color: var(--accent-dim); }
-.log-line.warning .log-msg { color: var(--text); }
-.log-line.error .log-msg { color: #888; font-weight: 500; }
+.log-line.success .log-msg { color: var(--text); font-weight: 500; }
+.log-line.warning .log-msg { color: var(--accent-dim); }
+.log-line.error .log-msg { color: var(--text); font-weight: 600; }
 .log-line.info .log-msg { color: var(--text-dim); }
 .log-empty { color: var(--text-faint); text-align: center; padding: 12px; }
 
@@ -431,7 +513,7 @@ onMounted(async () => {
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.7);
+  background: rgba(0, 0, 0, 0.3);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -439,8 +521,8 @@ onMounted(async () => {
   backdrop-filter: blur(3px);
 }
 .modal {
-  background: var(--surface);
-  border: 1px solid var(--border-light);
+  background: var(--bg);
+  border: 1px solid var(--border);
   border-radius: 8px;
   width: 400px;
   max-width: 90vw;
@@ -451,7 +533,7 @@ onMounted(async () => {
   align-items: center;
   justify-content: space-between;
   padding: 10px 14px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-light);
   font-size: 13px;
   font-weight: 600;
 }
@@ -477,7 +559,7 @@ onMounted(async () => {
 .row input {
   flex: 1;
   padding: 6px 8px;
-  background: var(--bg);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 4px;
   color: var(--text);
@@ -497,7 +579,7 @@ onMounted(async () => {
   font-size: 12px;
   transition: all 0.15s;
 }
-.row button:hover { background: var(--border-light); color: var(--text); }
+.row button:hover { background: var(--border); color: var(--text); }
 .toggle-row {
   display: flex;
   align-items: center;
@@ -515,7 +597,7 @@ onMounted(async () => {
   transition: background 0.15s;
   padding: 0;
 }
-.toggle.on { background: var(--accent-dim); }
+.toggle.on { background: var(--accent); }
 .knob {
   position: absolute;
   top: 2px;
@@ -529,7 +611,7 @@ onMounted(async () => {
 .toggle.on .knob { transform: translateX(16px); }
 .modal-foot {
   padding: 10px 14px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border-light);
   display: flex;
   justify-content: flex-end;
 }
@@ -538,13 +620,13 @@ onMounted(async () => {
   background: var(--accent);
   border: none;
   border-radius: 4px;
-  color: #000;
+  color: #fff;
   cursor: pointer;
   font-size: 12px;
   font-weight: 600;
   transition: all 0.15s;
 }
-.save:hover { background: #c0c0c0; }
+.save:hover { background: #333; }
 
 /* Transitions */
 .fade-enter-active, .fade-leave-active { transition: all 0.15s; }

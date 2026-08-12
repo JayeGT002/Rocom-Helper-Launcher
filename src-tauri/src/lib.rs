@@ -45,6 +45,15 @@ impl Default for Settings {
 struct VersionInfo {
     latest: Option<String>,
     local: Option<String>,
+    updated: Option<String>,
+    notes: Option<String>,
+}
+
+#[derive(Serialize, Clone)]
+struct ReleaseInfo {
+    version: String,
+    updated: String,
+    notes: String,
 }
 
 #[derive(Serialize, Clone)]
@@ -141,8 +150,29 @@ fn load_settings_from_file(app: &AppHandle) -> Settings {
     }
 }
 
-/// Fetch latest version tag from GitHub Atom Feed (no API rate limit)
-async fn fetch_latest_version_atom() -> Result<String, String> {
+/// Extract the inner text of an XML tag, handling both <tag> and <tag attr="...">
+fn extract_xml_tag(xml: &str, tag: &str) -> Option<String> {
+    let open_simple = format!("<{}>", tag);
+    let open_attr = format!("<{} ", tag);
+    
+    let content_start = if let Some(pos) = xml.find(&open_simple) {
+        pos + open_simple.len()
+    } else if let Some(pos) = xml.find(&open_attr) {
+        let after = &xml[pos + open_attr.len()..];
+        let gt = after.find('>')?;
+        pos + open_attr.len() + gt + 1
+    } else {
+        return None;
+    };
+    
+    let close = format!("</{}>", tag);
+    let rest = &xml[content_start..];
+    let end = rest.find(&close)?;
+    Some(rest[..end].trim().to_string())
+}
+
+/// Fetch latest release info from GitHub Atom Feed (no API rate limit)
+async fn fetch_latest_version_atom() -> Result<ReleaseInfo, String> {
     let client = reqwest::Client::builder()
         .user_agent("RocomHelper-Launcher/1.0")
         .timeout(Duration::from_secs(15))
@@ -161,7 +191,7 @@ async fn fetch_latest_version_atom() -> Result<String, String> {
 
     let body = resp.text().await.map_err(|e| format!("读取响应失败: {}", e))?;
 
-    // Simple XML parse: find first <entry>, extract <title>
+    // Parse XML: find first <entry>
     let entry_start = body
         .find("<entry>")
         .ok_or_else(|| "Atom Feed中未找到entry".to_string())?;
@@ -171,15 +201,16 @@ async fn fetch_latest_version_atom() -> Result<String, String> {
         .ok_or_else(|| "Atom Feed中未找到entry结束".to_string())?;
     let entry = &entry_rest[..entry_end];
 
-    let title_start = entry
-        .find("<title>")
+    let version = extract_xml_tag(entry, "title")
         .ok_or_else(|| "Atom Feed中未找到title".to_string())?;
-    let title_rest = &entry[title_start + 7..];
-    let title_end = title_rest
-        .find("</title>")
-        .ok_or_else(|| "Atom Feed中未找到title结束".to_string())?;
+    let updated = extract_xml_tag(entry, "updated").unwrap_or_default();
+    let notes = extract_xml_tag(entry, "content").unwrap_or_default();
 
-    Ok(title_rest[..title_end].trim().to_string())
+    Ok(ReleaseInfo {
+        version,
+        updated,
+        notes,
+    })
 }
 
 /// Construct the download URL from a version tag
@@ -324,18 +355,18 @@ async fn check_version(app: AppHandle) -> Result<VersionInfo, String> {
 
     let local = get_local_version(&store_dir);
 
-    let latest = match fetch_latest_version_atom().await {
-        Ok(version) => {
-            log_to_frontend(&app, "info", &format!("Atom Feed最新版本: {}", version));
-            Some(version)
+    let (latest, updated, notes) = match fetch_latest_version_atom().await {
+        Ok(info) => {
+            log_to_frontend(&app, "info", &format!("Atom Feed最新版本: {}", info.version));
+            (Some(info.version), Some(info.updated), Some(info.notes))
         }
         Err(e) => {
             log_to_frontend(&app, "error", &format!("获取最新版本失败: {}", e));
-            None
+            (None, None, None)
         }
     };
 
-    Ok(VersionInfo { latest, local })
+    Ok(VersionInfo { latest, local, updated, notes })
 }
 
 #[tauri::command]
@@ -345,13 +376,14 @@ async fn download_helper(app: AppHandle) -> Result<(), String> {
 
     // Step 1: Get latest version from Atom Feed
     log_to_frontend(&app, "info", "正在获取版本信息 (Atom Feed)...");
-    let version = fetch_latest_version_atom()
+    let release = fetch_latest_version_atom()
         .await
         .map_err(|e| {
             log_to_frontend(&app, "error", &format!("获取版本信息失败: {}", e));
             e
         })?;
 
+    let version = release.version;
     log_to_frontend(&app, "info", &format!("目标版本: {}", version));
 
     // Step 2: Construct download URL
