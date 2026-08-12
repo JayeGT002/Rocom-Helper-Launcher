@@ -171,6 +171,18 @@ fn extract_xml_tag(xml: &str, tag: &str) -> Option<String> {
     Some(rest[..end].trim().to_string())
 }
 
+/// Decode HTML entities in a string (e.g. &lt; -> <, &amp; -> &)
+fn html_unescape(s: &str) -> String {
+    s.replace("&amp;", "\x00AMP\x00")
+     .replace("&lt;", "<")
+     .replace("&gt;", ">")
+     .replace("&quot;", "\"")
+     .replace("&#39;", "'")
+     .replace("&#x27;", "'")
+     .replace("&#x2F;", "/")
+     .replace("\x00AMP\x00", "&")
+}
+
 /// Fetch latest release info from GitHub Atom Feed (no API rate limit)
 async fn fetch_latest_version_atom() -> Result<ReleaseInfo, String> {
     let client = reqwest::Client::builder()
@@ -204,7 +216,8 @@ async fn fetch_latest_version_atom() -> Result<ReleaseInfo, String> {
     let version = extract_xml_tag(entry, "title")
         .ok_or_else(|| "Atom Feed中未找到title".to_string())?;
     let updated = extract_xml_tag(entry, "updated").unwrap_or_default();
-    let notes = extract_xml_tag(entry, "content").unwrap_or_default();
+    let notes_raw = extract_xml_tag(entry, "content").unwrap_or_default();
+    let notes = html_unescape(&notes_raw);
 
     Ok(ReleaseInfo {
         version,
