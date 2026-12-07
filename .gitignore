@@ -4,9 +4,10 @@ node_modules/
 # Build output
 dist/
 
-# Tauri build artifacts
-src-tauri/target/
-src-tauri/gen/
+# MyGo build artifacts
+/build/
+/.mygo/
+mygo_windows_*.syso
 
 # IDE
 .vscode/

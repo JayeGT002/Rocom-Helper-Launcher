@@ -1,0 +1,15 @@
+{
+  "name": "Rocom Helper Launcher",
+  "slug": "rocom-helper-launcher",
+  "identifier": "com.rocom.helper-launcher",
+  "version": "1.0.0",
+  "publisher": "Rocom",
+  "license": "MIT",
+  "icon": "assets/icon.png",
+  "devUrl": "http://127.0.0.1:1420",
+  "devCommand": "npm run dev:web",
+  "buildCommand": "npm run build:web",
+  "frontendDist": "dist",
+  "bindings": "src/mygo.ts",
+  "out": "build"
+}

@@ -1,0 +1,631 @@
+{
+  "sourceOrigin": "http://localhost:4939",
+  "frameCoordinates": "像素坐标，以图集左上角为原点。file 是相对于本清单的路径。",
+  "specialTraits": {
+    "mixedBlood": {
+      "label": "混血",
+      "kind": "derived",
+      "note": "Helper 按血脉判定混血，未发现通用的独立混血图标。完整血脉图集保留了具体血脉的图标。",
+      "definitionSource": "/assets/BUCuj2g8.js#3015",
+      "bloodlineSprites": "XueMai/sprites.css",
+      "existingLauncherBadge": {
+        "background": "#273746",
+        "color": "#b5d8fa",
+        "source": "internal/helperpanel/s5-overlay.html"
+      }
+    },
+    "pollution": {
+      "label": "污染",
+      "bloodId": 23,
+      "sprite": "img_wuran_png",
+      "file": "XueMai/sprite-0.webp",
+      "x": 1098,
+      "y": 0,
+      "width": 59,
+      "height": 67
+    },
+    "rare": {
+      "label": "奇异",
+      "bloodId": 24,
+      "sprite": "img_qiyi_png",
+      "file": "XueMai/sprite-0.webp",
+      "x": 732,
+      "y": 0,
+      "width": 59,
+      "height": 67
+    },
+    "shiny": {
+      "label": "异色",
+      "sprite": "img_yisetubian_png",
+      "file": "GlassType/sprite-0.webp",
+      "x": 246,
+      "y": 312,
+      "width": 80,
+      "height": 80,
+      "variants": [
+        {
+          "sprite": "img_blackwhitedazzlingyise_png",
+          "file": "GlassType/sprite-0.webp",
+          "x": 1487,
+          "y": 156,
+          "width": 80,
+          "height": 80
+        },
+        {
+          "sprite": "img_s2dazzlingyise_png",
+          "file": "GlassType/sprite-0.webp",
+          "x": 1569,
+          "y": 238,
+          "width": 80,
+          "height": 80
+        },
+        {
+          "sprite": "img_s3dazzlingyise_png",
+          "file": "GlassType/sprite-0.webp",
+          "x": 1733,
+          "y": 268,
+          "width": 80,
+          "height": 80
+        },
+        {
+          "sprite": "img_s4dazzlingyise_png",
+          "file": "GlassType/sprite-0.webp",
+          "x": 1897,
+          "y": 268,
+          "width": 80,
+          "height": 80
+        },
+        {
+          "sprite": "img_s5dazzlingyise_png",
+          "file": "GlassType/sprite-0.webp",
+          "x": 82,
+          "y": 312,
+          "width": 80,
+          "height": 80
+        },
+        {
+          "sprite": "img_yisexuancai_png",
+          "file": "GlassType/sprite-0.webp",
+          "x": 328,
+          "y": 312,
+          "width": 80,
+          "height": 80
+        }
+      ]
+    }
+  },
+  "gender": [
+    {
+      "label": "雄性",
+      "value": 1,
+      "file": "gender/male.webp"
+    },
+    {
+      "label": "雌性",
+      "value": 2,
+      "file": "gender/female.webp"
+    }
+  ],
+  "medals": {
+    "weight": {
+      "label": "体重",
+      "icons": [
+        {
+          "label": "大块头",
+          "id": 1001,
+          "sprite": "img_medalicon_huge",
+          "file": "BagItem/sprite-6.webp",
+          "x": 1170,
+          "y": 260,
+          "width": 128,
+          "height": 128
+        },
+        {
+          "label": "小不点",
+          "id": 1002,
+          "sprite": "img_medalicon_mini",
+          "file": "BagItem/sprite-6.webp",
+          "x": 260,
+          "y": 390,
+          "width": 128,
+          "height": 128
+        }
+      ]
+    },
+    "height": {
+      "label": "身高",
+      "kind": "text-only",
+      "source": "/assets/CEDbIoZG.js",
+      "note": "当前 Helper S5 面板只显示身高数值，未配置独立奖牌。"
+    },
+    "voice": {
+      "label": "声音",
+      "icons": [
+        {
+          "label": "粗嗓门",
+          "id": 1025,
+          "sprite": "img_medalicon_low",
+          "file": "BagItem/sprite-6.webp",
+          "x": 650,
+          "y": 520,
+          "width": 128,
+          "height": 128
+        },
+        {
+          "label": "婉转声",
+          "id": 1026,
+          "sprite": "img_medalicon_high",
+          "file": "BagItem/sprite-6.webp",
+          "x": 520,
+          "y": 520,
+          "width": 128,
+          "height": 128
+        }
+      ]
+    },
+    "metadataSources": [
+      "/assets/hQ1eRiux.js",
+      "/assets/DmO6Ckoy2.js",
+      "/assets/CEDbIoZG.js"
+    ]
+  },
+  "types": {
+    "2": {
+      "label": "普通系",
+      "sprite": "ui_icon_species_02_png",
+      "file": "TypeIcon/sprite-0.webp",
+      "x": 694,
+      "y": 0,
+      "width": 55,
+      "height": 56
+    },
+    "3": {
+      "label": "草系",
+      "sprite": "ui_icon_species_03_png",
+      "file": "TypeIcon/sprite-0.webp",
+      "x": 0,
+      "y": 0,
+      "width": 56,
+      "height": 57
+    },
+    "4": {
+      "label": "火系",
+      "sprite": "ui_icon_species_04_png",
+      "file": "TypeIcon/sprite-0.webp",
+      "x": 58,
+      "y": 0,
+      "width": 56,
+      "height": 57
+    },
+    "5": {
+      "label": "水系",
+      "sprite": "ui_icon_species_05_png",
+      "file": "TypeIcon/sprite-0.webp",
+      "x": 116,
+      "y": 0,
+      "width": 56,
+      "height": 57
+    },
+    "6": {
+      "label": "光系",
+      "sprite": "ui_icon_species_06_png",
+      "file": "TypeIcon/sprite-0.webp",
+      "x": 580,
+      "y": 0,
+      "width": 55,
+      "height": 57
+    },
+    "7": {
+      "label": "岩系（废弃！）",
+      "sprite": "ui_icon_species_08_png",
+      "file": "TypeIcon/sprite-0.webp",
+      "x": 751,
+      "y": 0,
+      "width": 55,
+      "height": 56
+    },
+    "8": {
+      "label": "地系",
+      "sprite": "ui_icon_species_08_png",
+      "file": "TypeIcon/sprite-0.webp",
+      "x": 751,
+      "y": 0,
+      "width": 55,
+      "height": 56
+    },
+    "9": {
+      "label": "冰系",
+      "sprite": "ui_icon_species_09_png",
+      "file": "TypeIcon/sprite-0.webp",
+      "x": 174,
+      "y": 0,
+      "width": 56,
+      "height": 57
+    },
+    "10": {
+      "label": "龙系",
+      "sprite": "ui_icon_species_10_png",
+      "file": "TypeIcon/sprite-0.webp",
+      "x": 637,
+      "y": 0,
+      "width": 55,
+      "height": 57
+    },
+    "11": {
+      "label": "电系",
+      "sprite": "ui_icon_species_11_png",
+      "file": "TypeIcon/sprite-0.webp",
+      "x": 232,
+      "y": 0,
+      "width": 56,
+      "height": 57
+    },
+    "12": {
+      "label": "毒系",
+      "sprite": "ui_icon_species_12_png",
+      "file": "TypeIcon/sprite-0.webp",
+      "x": 290,
+      "y": 0,
+      "width": 56,
+      "height": 57
+    },
+    "13": {
+      "label": "虫系",
+      "sprite": "ui_icon_species_13_png",
+      "file": "TypeIcon/sprite-0.webp",
+      "x": 808,
+      "y": 0,
+      "width": 55,
+      "height": 56
+    },
+    "14": {
+      "label": "武系",
+      "sprite": "ui_icon_species_14_png",
+      "file": "TypeIcon/sprite-0.webp",
+      "x": 348,
+      "y": 0,
+      "width": 56,
+      "height": 57
+    },
+    "15": {
+      "label": "翼系",
+      "sprite": "ui_icon_species_15_png",
+      "file": "TypeIcon/sprite-0.webp",
+      "x": 865,
+      "y": 0,
+      "width": 55,
+      "height": 56
+    },
+    "16": {
+      "label": "萌系",
+      "sprite": "ui_icon_species_16_png",
+      "file": "TypeIcon/sprite-0.webp",
+      "x": 406,
+      "y": 0,
+      "width": 56,
+      "height": 57
+    },
+    "17": {
+      "label": "幽系",
+      "sprite": "ui_icon_species_17_png",
+      "file": "TypeIcon/sprite-0.webp",
+      "x": 922,
+      "y": 0,
+      "width": 55,
+      "height": 56
+    },
+    "18": {
+      "label": "恶系",
+      "sprite": "ui_icon_species_18_png",
+      "file": "TypeIcon/sprite-0.webp",
+      "x": 979,
+      "y": 0,
+      "width": 55,
+      "height": 56
+    },
+    "19": {
+      "label": "机械系",
+      "sprite": "ui_icon_species_19_png",
+      "file": "TypeIcon/sprite-0.webp",
+      "x": 1036,
+      "y": 0,
+      "width": 55,
+      "height": 56
+    },
+    "20": {
+      "label": "幻系",
+      "sprite": "ui_icon_species_20_png",
+      "file": "TypeIcon/sprite-0.webp",
+      "x": 464,
+      "y": 0,
+      "width": 56,
+      "height": 57
+    },
+    "21": {
+      "label": "空系",
+      "sprite": "ui_icon_species_21_png",
+      "file": "TypeIcon/sprite-0.webp",
+      "x": 522,
+      "y": 0,
+      "width": 56,
+      "height": 57
+    }
+  },
+  "bloodlines": {
+    "1": {
+      "label": "普通系血脉",
+      "sprite": "img_putong_png",
+      "file": "XueMai/sprite-0.webp",
+      "x": 671,
+      "y": 0,
+      "width": 59,
+      "height": 67
+    },
+    "2": {
+      "label": "草系血脉",
+      "sprite": "img_cao_png",
+      "file": "XueMai/sprite-0.webp",
+      "x": 0,
+      "y": 0,
+      "width": 59,
+      "height": 67
+    },
+    "3": {
+      "label": "火系血脉",
+      "sprite": "img_huo_png",
+      "file": "XueMai/sprite-0.webp",
+      "x": 427,
+      "y": 0,
+      "width": 59,
+      "height": 67
+    },
+    "4": {
+      "label": "水系血脉",
+      "sprite": "img_shui_png",
+      "file": "XueMai/sprite-0.webp",
+      "x": 976,
+      "y": 0,
+      "width": 59,
+      "height": 67
+    },
+    "5": {
+      "label": "光系血脉",
+      "sprite": "img_guang_png",
+      "file": "XueMai/sprite-0.webp",
+      "x": 305,
+      "y": 0,
+      "width": 59,
+      "height": 67
+    },
+    "6": {
+      "label": "地系血脉",
+      "sprite": "img_yan_png",
+      "file": "XueMai/sprite-0.webp",
+      "x": 1220,
+      "y": 0,
+      "width": 59,
+      "height": 67
+    },
+    "7": {
+      "label": "冰系血脉",
+      "sprite": "img_xue_png",
+      "file": "XueMai/sprite-0.webp",
+      "x": 1159,
+      "y": 0,
+      "width": 59,
+      "height": 67
+    },
+    "8": {
+      "label": "龙系血脉",
+      "sprite": "img_long_png",
+      "file": "XueMai/sprite-0.webp",
+      "x": 549,
+      "y": 0,
+      "width": 59,
+      "height": 67
+    },
+    "9": {
+      "label": "电系血脉",
+      "sprite": "img_dian_png",
+      "file": "XueMai/sprite-0.webp",
+      "x": 122,
+      "y": 0,
+      "width": 59,
+      "height": 67
+    },
+    "10": {
+      "label": "毒系血脉",
+      "sprite": "img_du_png",
+      "file": "XueMai/sprite-0.webp",
+      "x": 183,
+      "y": 0,
+      "width": 59,
+      "height": 67
+    },
+    "11": {
+      "label": "虫系血脉",
+      "sprite": "img_cong_png",
+      "file": "XueMai/sprite-0.webp",
+      "x": 61,
+      "y": 0,
+      "width": 59,
+      "height": 67
+    },
+    "12": {
+      "label": "武系血脉",
+      "sprite": "img_wu_png",
+      "file": "XueMai/sprite-0.webp",
+      "x": 1037,
+      "y": 0,
+      "width": 59,
+      "height": 67
+    },
+    "13": {
+      "label": "翼系血脉",
+      "sprite": "img_yi_png",
+      "file": "XueMai/sprite-0.webp",
+      "x": 1281,
+      "y": 0,
+      "width": 59,
+      "height": 67
+    },
+    "14": {
+      "label": "萌系血脉",
+      "sprite": "img_meng_png",
+      "file": "XueMai/sprite-0.webp",
+      "x": 610,
+      "y": 0,
+      "width": 59,
+      "height": 67
+    },
+    "15": {
+      "label": "幽系血脉",
+      "sprite": "img_youling_png",
+      "file": "XueMai/sprite-0.webp",
+      "x": 1342,
+      "y": 0,
+      "width": 59,
+      "height": 67
+    },
+    "16": {
+      "label": "恶系血脉",
+      "sprite": "img_emo_png",
+      "file": "XueMai/sprite-0.webp",
+      "x": 244,
+      "y": 0,
+      "width": 59,
+      "height": 67
+    },
+    "17": {
+      "label": "机械系血脉",
+      "sprite": "img_jixie_png",
+      "file": "XueMai/sprite-0.webp",
+      "x": 488,
+      "y": 0,
+      "width": 59,
+      "height": 67
+    },
+    "18": {
+      "label": "幻系血脉",
+      "sprite": "img_huan_png",
+      "file": "XueMai/sprite-0.webp",
+      "x": 366,
+      "y": 0,
+      "width": 59,
+      "height": 67
+    },
+    "19": {
+      "label": "首领血脉",
+      "sprite": "img_shouling_png",
+      "file": "XueMai/sprite-0.webp",
+      "x": 915,
+      "y": 0,
+      "width": 59,
+      "height": 67
+    },
+    "20": {
+      "label": "巨兽血脉",
+      "sprite": "img_jushou_png",
+      "file": "XueMai/sprite-0.webp",
+      "x": 1456,
+      "y": 0,
+      "width": 51,
+      "height": 45
+    },
+    "21": {
+      "label": "黑魔法血脉",
+      "sprite": "img_heimofa_png",
+      "file": "XueMai/sprite-0.webp",
+      "x": 1403,
+      "y": 0,
+      "width": 51,
+      "height": 45
+    },
+    "22": {
+      "label": "异核血脉",
+      "sprite": "img_heimofa_png",
+      "file": "XueMai/sprite-0.webp",
+      "x": 1403,
+      "y": 0,
+      "width": 51,
+      "height": 45
+    },
+    "23": {
+      "label": "污染血脉",
+      "sprite": "img_wuran_png",
+      "file": "XueMai/sprite-0.webp",
+      "x": 1098,
+      "y": 0,
+      "width": 59,
+      "height": 67
+    },
+    "24": {
+      "label": "奇异血脉",
+      "sprite": "img_qiyi_png",
+      "file": "XueMai/sprite-0.webp",
+      "x": 732,
+      "y": 0,
+      "width": 59,
+      "height": 67
+    }
+  },
+  "files": {
+    "XueMai/sprites.css": {
+      "source": "/XueMai/sprites.css",
+      "bytes": 4512,
+      "sha256": "96dd07f1c0611fd847b059294d825c29eefd4b9b73c1aad15b6d5bc69f2efc95"
+    },
+    "XueMai/sprite-0.webp": {
+      "source": "/XueMai/sprite-0.webp",
+      "width": 1507,
+      "height": 67,
+      "bytes": 23884,
+      "sha256": "dff82b1affe7ca2852c972b64147f83af0d5c04cb4cd500763dae7f46c2e3305"
+    },
+    "GlassType/sprites.css": {
+      "source": "/GlassType/sprites.css",
+      "bytes": 16033,
+      "sha256": "d141dc4827948196d1560a78234ac796f45d72e1d85256d5a2264097bd57f4f1"
+    },
+    "GlassType/sprite-0.webp": {
+      "source": "/GlassType/sprite-0.webp",
+      "width": 2021,
+      "height": 392,
+      "bytes": 71242,
+      "sha256": "b3c63a72c4900a9e3d8ed7e7826dc68ae5b14f315794f247868ea0dced84eec7"
+    },
+    "BagItem/sprite-6.webp": {
+      "source": "/BagItem/sprite-6.webp",
+      "width": 1948,
+      "height": 1948,
+      "bytes": 726416,
+      "sha256": "7ebbbaaf95f3e6475851db3678dd57ad72f70f704687e40e8fb5f4c5197c15af"
+    },
+    "gender/male.webp": {
+      "source": "/assets/DHy42R8X.js",
+      "width": 29,
+      "height": 30,
+      "bytes": 808,
+      "sha256": "92c91ff4beb5162c1014acedda2b5be45ef81e6d39eef50fecf2b9166966c061"
+    },
+    "gender/female.webp": {
+      "source": "/assets/DHy42R8X.js",
+      "width": 30,
+      "height": 30,
+      "bytes": 740,
+      "sha256": "93cc47a9f526e10bbe40dd298b8fc945337e13ba17ea2b7e6d20163511e1b195"
+    },
+    "TypeIcon/sprites.css": {
+      "source": "/TypeIcon/sprites.css",
+      "bytes": 3643,
+      "sha256": "ff05458453b0cc05f6e0fc912edaf2679aa3034c9216c8f25f3c8cacd36d3cdc"
+    },
+    "TypeIcon/sprite-0.webp": {
+      "source": "/TypeIcon/sprite-0.webp",
+      "width": 1091,
+      "height": 57,
+      "bytes": 18830,
+      "sha256": "ea879e3d04fa8e860b52b82d6fd3af3d6475aab11e824b0089e6e5d10cef3480"
+    }
+  }
+}

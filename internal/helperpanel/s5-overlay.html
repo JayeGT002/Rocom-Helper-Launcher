@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>S5 盒子提醒</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif;
+        color: #f1eff7;
+      }
+      * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
+      body {
+        display: grid;
+        place-items: end center;
+        width: 100vw;
+        height: 100vh;
+        margin: 0;
+        padding: 5px;
+        overflow: hidden;
+        background: transparent;
+        user-select: none;
+      }
+      body[data-align-top="true"] { align-items: start; }
+      body[data-docked-top="true"] { padding-top: 0; }
+      .island {
+        --accent: #c6b5f5;
+        --line: #373440;
+        --background: #17161df7;
+        display: flex;
+        align-items: center;
+        width: min(212px, 100%);
+        transition: width 180ms ease;
+      }
+      .island:has(.reminder[data-state="battle"]) { width: min(404px, 100%); --background: #181721f7; }
+      .island:has(.reminder[data-marked-capture="true"]) { width: min(276px, 100%); }
+      .island:has(.reminder[data-state="editing"]) { width: min(276px, 100%); }
+      .island:has(.reminder[data-shiny="true"]) { --line: #685339; }
+      .reminder {
+        flex: 1;
+        min-width: 0;
+        max-height: 34px;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--background);
+        box-shadow: 0 2px 9px #08070d80;
+        transition: max-height 180ms ease, border-color 180ms ease;
+      }
+      .island-control {
+        display: grid;
+        place-items: center;
+        flex: 0 0 24px;
+        width: 24px;
+        height: 27px;
+        padding: 0;
+        visibility: hidden;
+        background: var(--background);
+        border: 1px solid var(--line);
+        color: #bdb8cb;
+        cursor: pointer;
+        touch-action: none;
+      }
+      .island[data-controls="true"] .island-control { visibility: visible; }
+      .island-control:hover, .island-control[aria-pressed="true"] {
+        color: var(--accent);
+        background: #2d273d;
+      }
+      .island-control:focus-visible { outline: 1px solid var(--accent); outline-offset: -3px; }
+      #passthrough-control { border-right: 0; border-radius: 8px 0 0 8px; }
+      #pin-control { border-left: 0; border-radius: 0 8px 8px 0; cursor: grab; }
+      #pin-control:active, .island[data-pin-drag="true"] #pin-control { cursor: grabbing; }
+      .control-icon { position: relative; display: block; width: 14px; height: 14px; }
+      .close-icon::before, .close-icon::after {
+        content: "";
+        position: absolute;
+        top: 6px;
+        left: 1px;
+        width: 12px;
+        height: 2px;
+        border-radius: 1px;
+        background: currentColor;
+        transform: rotate(45deg);
+      }
+      .close-icon::after { transform: rotate(-45deg); }
+      .pin-icon {
+        transform: rotate(36deg);
+        background: linear-gradient(currentColor, currentColor) center 9px / 2px 5px no-repeat;
+      }
+      .pin-icon::before {
+        content: "";
+        position: absolute;
+        inset: 1px 4px auto;
+        height: 7px;
+        border: 1.5px solid currentColor;
+        border-radius: 2px;
+      }
+      .pin-icon::after {
+        content: "";
+        position: absolute;
+        inset: 8px 2px auto;
+        height: 2px;
+        border-radius: 1px;
+        background: currentColor;
+      }
+      .headline {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 32px;
+        padding: 0 8px;
+      }
+      .marker {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 23px;
+        height: 19px;
+        border-radius: 6px;
+        background: #2d273d;
+        color: var(--accent);
+        font-size: 10px;
+        font-weight: 750;
+      }
+      .portrait {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      .identity {
+        min-width: 0;
+        flex: 1;
+      }
+      .name-line {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .message {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: #c7c3d0;
+        font-size: 12px;
+      }
+      .gender-icon { flex: none; width: 14px; height: 14px; object-fit: contain; }
+      .tags { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+      .tags:empty { display: none; }
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: #302a3e;
+        color: #d8caef;
+        font-size: 10px;
+        line-height: 14px;
+        white-space: nowrap;
+      }
+      .tag-mixed { background: #273746; color: #b5d8fa; }
+      .tag-pollution { background: #462b45; color: #ffd1ee; }
+      .tag-rare { background: #2a3c38; color: #b1e9d2; }
+      .sprite { display: inline-block; flex: none; background-repeat: no-repeat; vertical-align: middle; }
+      .bloodline-icon { display: inline-flex; align-items: center; align-self: stretch; gap: 3px; }
+      .sprite + .bloodline-icon { margin-left: 5px; }
+      .counter {
+        flex: none;
+        display: flex;
+        align-items: baseline;
+        gap: 4px;
+        color: #b0acbc;
+        font-size: 10px;
+        white-space: nowrap;
+      }
+      .counter strong { color: #f1eff7; font-size: 13px; font-variant-numeric: tabular-nums; }
+      #reset-unconfirmed { color: #f5bd91; }
+      .details { margin: 0 10px; padding: 3px 0 8px; font-size: 11px; }
+      .nature {
+        display: flex;
+        align-items: baseline;
+        gap: 7px;
+        min-height: 22px;
+        padding: 3px 0;
+        white-space: nowrap;
+      }
+      .nature strong { color: var(--accent); }
+      .stat-up { color: #9de5bb; }
+      .stat-down { color: #f3acb4; }
+      .measurements {
+        display: grid;
+        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+        column-gap: 9px;
+        margin: 0;
+      }
+      .measurement {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        min-width: 0;
+        min-height: 23px;
+        padding: 2px 0;
+        white-space: nowrap;
+      }
+      .measurement:last-child { grid-column: 1 / -1; }
+      .measurement dt, .field-label { color: #bdb8c9; }
+      .measurement dd {
+        display: flex;
+        align-items: center;
+        gap: 3px;
+        min-width: 0;
+        margin: 0;
+        font-weight: 650;
+        font-variant-numeric: tabular-nums;
+      }
+      .measurement .percentage { color: #cbc1e0; font-weight: 500; }
+      .medal-status { display: inline-flex; align-items: center; margin-left: 2px; }
+      .medal-empty {
+        padding: 1px 4px;
+        border-radius: 4px;
+        background: #2b2834;
+        color: #bab5c5;
+        font-size: 10px;
+        font-weight: 500;
+      }
+      .reminder[data-state="battle"] {
+        max-height: 144px;
+        border-radius: 15px;
+      }
+      .reminder[data-state="battle"] .headline { height: auto; min-height: 54px; padding: 7px 10px; }
+      .reminder[data-state="battle"] .identity { display: grid; gap: 3px; }
+      .reminder[data-state="battle"] .message { color: #f1eff7; font-size: 15px; font-weight: 650; line-height: 19px; }
+      .reminder[data-state="battle"] .marker { width: 38px; height: 38px; border-radius: 9px; }
+      .reminder[data-state="caught"] .marker { width: 23px; height: 23px; }
+      .reminder[data-marked-capture="true"] .identity { display: flex; align-items: center; gap: 5px; }
+      .reminder[data-marked-capture="true"] .name-line { flex: none; }
+      .reminder[data-marked-capture="true"] .tags { flex-wrap: nowrap; }
+      .reminder[data-state="reconnecting"] .marker { color: #f5bd91; }
+      .reminder[data-state="editing"] {
+        max-height: 40px;
+        border-color: var(--accent);
+      }
+      .reminder[data-state="editing"] .headline {
+        cursor: move;
+        height: 38px;
+        touch-action: none;
+      }
+      .reminder[data-state="editing"] .message { color: #f1eff7; }
+      #done {
+        border: 0;
+        border-radius: 7px;
+        padding: 4px 8px;
+        background: #d6c8f7;
+        color: #211a30;
+        font: inherit;
+        font-size: 11px;
+        font-weight: 650;
+        cursor: pointer;
+      }
+      #done:focus-visible { outline: 2px solid #ffffff; outline-offset: 1px; }
+      @media (prefers-reduced-motion: reduce) { .island, .reminder { transition: none; } }
+    </style>
+  </head>
+  <body>
+    <div id="island" class="island">
+      <button id="passthrough-control" class="island-control" type="button" title="关闭鼠标穿透" aria-label="关闭鼠标穿透" aria-pressed="false">
+        <span class="control-icon close-icon" aria-hidden="true"></span>
+      </button>
+    <section id="reminder" class="reminder" data-state="connecting" aria-label="S5 盒子提醒">
+      <div id="grip" class="headline">
+        <span class="marker">
+          <span id="marker-label">S5</span>
+          <img id="portrait" class="portrait" alt="" hidden />
+        </span>
+        <div class="identity">
+          <div class="name-line">
+            <span id="message" class="message" role="status">连接中</span>
+            <img id="gender-icon" class="gender-icon" alt="" hidden />
+            <span id="gender-text" class="tag" hidden></span>
+          </div>
+          <span id="tags" class="tags"></span>
+        </div>
+        <span id="counter" class="counter">盒子 <strong id="count">—</strong><span id="reset-unconfirmed" title="自动重置未确认" aria-label="自动重置未确认" hidden>!</span></span>
+        <button id="done" type="button" hidden>完成</button>
+      </div>
+      <div id="details" class="details" hidden>
+        <div class="nature">
+          <span class="field-label">性格</span><strong id="nature-name">—</strong>
+          <span id="positive" class="stat-up" hidden></span><span id="negative" class="stat-down" hidden></span>
+        </div>
+        <dl class="measurements">
+          <div class="measurement">
+            <dt>体重</dt>
+            <dd><span id="weight"></span><span id="weight-percent" class="percentage"></span><span id="weight-medal" class="medal-status"></span></dd>
+          </div>
+          <div class="measurement">
+            <dt>身高</dt>
+            <dd><span id="height"></span><span id="height-percent" class="percentage"></span></dd>
+          </div>
+          <div class="measurement">
+            <dt>声音</dt>
+            <dd><span id="voice"></span><span id="voice-percent" class="percentage"></span><span id="voice-medal" class="medal-status"></span></dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+      <button id="pin-control" class="island-control" type="button" title="长按拖动，双击关闭" aria-label="长按拖动，双击关闭">
+        <span class="control-icon pin-icon" aria-hidden="true"></span>
+      </button>
+    </div>
+    <script id="s5-icons" type="application/json">{{S5_ICONS}}</script>
+    <script>
+      const island = document.getElementById("island");
+      const reminder = document.getElementById("reminder");
+      const grip = document.getElementById("grip");
+      const passthroughControl = document.getElementById("passthrough-control");
+      const pinControl = document.getElementById("pin-control");
+      const done = document.getElementById("done");
+      const portrait = document.getElementById("portrait");
+      const markerLabel = document.getElementById("marker-label");
+      const tags = document.getElementById("tags");
+      const genderIcon = document.getElementById("gender-icon");
+      const icons = JSON.parse(document.getElementById("s5-icons").textContent);
+      const atlasProperties = new Map(Object.entries(icons.atlas ?? {}).map(([file, atlas], index) => {
+        const property = `--icon-atlas-${index}`;
+        reminder.style.setProperty(property, `url("${atlas.url}")`);
+        return [file, property];
+      }));
+      const statusLabels = { connecting: "连接中", waiting: "待识别", reconnecting: "重连中", caught: "已捕捉" };
+      const number = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 3 });
+      const percentage = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 });
+      let avatar = "";
+      portrait.addEventListener("load", () => {
+        if (!avatar) return;
+        portrait.hidden = false;
+        markerLabel.hidden = true;
+      });
+      portrait.addEventListener("error", () => {
+        portrait.hidden = true;
+        markerLabel.hidden = false;
+      });
+      let finished = false;
+      done.addEventListener("click", () => { finished = true; });
+      let pointer;
+      let sample;
+      let sequence = 0;
+      let lastPinClick;
+      let togglePassthrough = false;
+      let closeIsland = false;
+      passthroughControl.addEventListener("click", () => { togglePassthrough = !togglePassthrough; });
+
+      function beginDrag(press) {
+        press.dragging = true;
+        sample = { sequence: ++sequence, x: 0, y: 0, pin: press.pin, active: true };
+        if (press.pin) {
+          lastPinClick = undefined;
+          island.dataset.pinDrag = "true";
+        }
+      }
+
+      function beginPress(event, pin) {
+        if (event.button !== 0 || pointer || event.target.closest("#done")) return;
+        const press = {
+          id: event.pointerId, pin, dragging: false,
+          x: event.screenX, y: event.screenY,
+        };
+        pointer = press;
+        event.currentTarget.setPointerCapture(press.id);
+        if (pin) {
+          press.timer = setTimeout(() => {
+            if (pointer === press) beginDrag(press);
+          }, 350);
+        } else {
+          beginDrag(press);
+        }
+        event.preventDefault();
+      }
+
+      function updateDrag(event) {
+        if (event.pointerId !== pointer?.id || !pointer.dragging) return;
+        sample.x = Math.round(event.screenX - pointer.x);
+        sample.y = Math.round(event.screenY - pointer.y);
+      }
+
+      function endPress(event) {
+        if (event.pointerId !== pointer?.id) return;
+        const press = pointer;
+        clearTimeout(press.timer);
+        if (press.dragging) {
+          if (event.type === "pointerup") updateDrag(event);
+          sample.active = false;
+        } else if (event.type === "pointerup" && Math.hypot(event.screenX - press.x, event.screenY - press.y) <= 5) {
+          const now = performance.now();
+          if (lastPinClick !== undefined && now - lastPinClick <= 500) {
+            closeIsland = true;
+            lastPinClick = undefined;
+          } else {
+            lastPinClick = now;
+          }
+        }
+        pointer = undefined;
+        delete island.dataset.pinDrag;
+      }
+
+      grip.addEventListener("pointerdown", event => {
+        if (reminder.dataset.state === "editing") beginPress(event, false);
+      });
+      pinControl.addEventListener("pointerdown", event => beginPress(event, true));
+      for (const control of [grip, pinControl]) {
+        control.addEventListener("pointermove", updateDrag);
+        for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) control.addEventListener(type, endPress);
+      }
+
+      function inputRect(element) {
+        const rect = element.getBoundingClientRect();
+        const x = Math.floor(rect.left);
+        const y = Math.floor(rect.top);
+        return { x, y, width: Math.ceil(rect.right) - x, height: Math.ceil(rect.bottom) - y };
+      }
+
+      window.readS5Interaction = (controls, passthrough) => {
+        island.dataset.controls = String(controls);
+        const label = passthrough ? "关闭鼠标穿透" : "恢复鼠标穿透";
+        passthroughControl.title = label;
+        passthroughControl.setAttribute("aria-label", label);
+        passthroughControl.setAttribute("aria-pressed", String(!passthrough));
+        const result = JSON.stringify({
+          card: inputRect(reminder),
+          buttons: [inputRect(passthroughControl), inputRect(pinControl)],
+          pinHeld: pointer?.pin ?? false,
+          drag: sample,
+          toggle: togglePassthrough,
+          close: closeIsland,
+        });
+        togglePassthrough = closeIsland = false;
+        return result;
+      };
+
+      function setText(id, text) {
+        const element = document.getElementById(id);
+        element.textContent = text;
+        element.hidden = !text;
+      }
+
+      function showPortrait(value) {
+        const safe = typeof value === "string" && value.length <= 4800 &&
+          /^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(value) ? value : "";
+        if (avatar === safe) return;
+        avatar = safe;
+        portrait.hidden = true;
+        markerLabel.hidden = false;
+        if (safe) portrait.src = safe;
+        else portrait.removeAttribute("src");
+      }
+
+      function showGender(gender) {
+        const image = icons.gender?.[gender];
+        genderIcon.hidden = !image;
+        if (image) {
+          if (genderIcon.getAttribute("src") !== image) genderIcon.src = image;
+          genderIcon.alt = genderIcon.title = gender;
+        } else {
+          genderIcon.removeAttribute("src");
+        }
+        setText("gender-text", image ? "" : gender);
+      }
+
+      function spriteIcon(key, size, labelled = false) {
+        const frame = icons.frames?.[key];
+        const atlas = icons.atlas?.[frame?.file];
+        if (!atlas?.url || !frame.width || !frame.height) return null;
+        const scale = size / Math.max(frame.width, frame.height);
+        const icon = document.createElement("span");
+        icon.className = "sprite";
+        icon.style.width = `${frame.width * scale}px`;
+        icon.style.height = `${frame.height * scale}px`;
+        icon.style.backgroundImage = `var(${atlasProperties.get(frame.file)})`;
+        icon.style.backgroundSize = `${atlas.width * scale}px ${atlas.height * scale}px`;
+        icon.style.backgroundPosition = `${-frame.x * scale}px ${-frame.y * scale}px`;
+        if (labelled) {
+          icon.setAttribute("role", "img");
+          icon.setAttribute("aria-label", frame.label);
+          icon.title = frame.label;
+        } else {
+          icon.setAttribute("aria-hidden", "true");
+        }
+        return icon;
+      }
+
+      function showTraits(battle) {
+        const badges = (battle?.types ?? []).map(type => spriteIcon(`type-${type}`, 18, true)).filter(Boolean);
+        const traits = battle?.traits ?? [];
+        const markedBlood = traits.find(trait => trait === "污染" || trait === "奇异");
+        const bloodline = spriteIcon(`blood-${battle?.blood_id}`, markedBlood ? 14 : 20, !markedBlood);
+        const shiny = traits.includes("异色") ? spriteIcon("shiny", 17, true) : null;
+        if ((bloodline && !markedBlood) || shiny) {
+          const container = document.createElement("span");
+          container.className = "bloodline-icon";
+          if (bloodline && !markedBlood) container.appendChild(bloodline);
+          if (shiny) container.appendChild(shiny);
+          badges.push(container);
+        }
+        for (const trait of traits) {
+          const tone = { 混血: "mixed", 污染: "pollution", 奇异: "rare" }[trait];
+          if (!tone) continue;
+          const badge = document.createElement("span");
+          badge.className = `tag tag-${tone}`;
+          badge.textContent = badge.title = trait;
+          if (trait === markedBlood && bloodline) badge.prepend(bloodline);
+          badges.push(badge);
+        }
+        tags.replaceChildren(...badges);
+      }
+
+      function showMeasurement(field, value, unit, percent) {
+        const hasValue = Number.isFinite(value);
+        const hasPercent = Number.isFinite(percent);
+        const suffix = unit ? ` ${unit}` : "";
+        setText(field, hasValue ? number.format(value) + suffix : hasPercent ? "" : "—");
+        setText(field + "-percent", hasPercent ? `(${percentage.format(percent)}%)` : "");
+      }
+
+      function showMedal(field, medal, known) {
+        const icon = spriteIcon(medal, 16, true);
+        const element = document.getElementById(field + "-medal");
+        const status = medal == null ? (known ? "无奖牌" : "奖牌未知") : icons.frames?.[medal]?.label ?? "奖牌未知";
+        element.classList.toggle("medal-empty", !icon);
+        element.replaceChildren(icon ?? status);
+      }
+
+      window.renderS5 = ({
+        status, count, battle, caught_avatar, caught_blood_id, caught_traits, reset_unconfirmed,
+      }, editing, alignTop, dockedTop) => {
+        const result = editing && finished ? "finish" : "shown";
+        finished = false;
+        document.body.dataset.alignTop = String(alignTop || dockedTop);
+        document.body.dataset.dockedTop = String(dockedTop);
+        if (pointer && pointer.pin === editing) endPress({ pointerId: pointer.id });
+        reminder.dataset.state = editing ? "editing" : battle ? "battle" : status;
+        const markedCapture = !editing && !battle && status === "caught" && Boolean(caught_traits?.length);
+        reminder.dataset.markedCapture = String(markedCapture);
+        reminder.dataset.shiny = String(!editing && (battle?.shiny === true || (markedCapture && caught_traits.includes("异色"))));
+        const name = battle ? battle.name || `已识别 #${battle.id}` : statusLabels[status] ?? statusLabels.connecting;
+        setText("message", editing ? "拖动调整位置" : name);
+        document.getElementById("message").title = !editing && battle ? name : "";
+        showPortrait(editing ? "" : battle?.avatar || caught_avatar);
+        showGender(!editing && battle ? battle.gender || "性别未知" : "");
+        showTraits(editing ? null : battle ?? (markedCapture ? { blood_id: caught_blood_id, traits: caught_traits } : null));
+        setText("count", count === null ? "—" : String(count));
+        document.getElementById("reset-unconfirmed").hidden = !reset_unconfirmed;
+        document.getElementById("counter").hidden = editing;
+        done.hidden = !editing;
+        const details = document.getElementById("details");
+        details.hidden = editing || !battle || (!battle.nature && ![battle.weight, battle.height, battle.voice].some(Number.isFinite));
+        if (!details.hidden) {
+          const { nature } = battle;
+          setText("nature-name", nature?.name || "—");
+          setText("positive", nature?.positive ? `+${nature.positive}` : "");
+          setText("negative", nature?.negative ? `−${nature.negative}` : "");
+          showMeasurement("weight", battle.weight, "kg", battle.weight_percent);
+          showMeasurement("height", battle.height, "m", battle.height_percent);
+          showMeasurement("voice", battle.voice, "", battle.voice_percent);
+          showMedal("weight", battle.weight_medal, Number.isFinite(battle.weight_percent));
+          showMedal("voice", battle.voice_medal, Number.isFinite(battle.voice));
+        }
+        return result;
+      };
+    </script>
+  </body>
+</html>

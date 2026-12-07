@@ -11,13 +11,15 @@
           <span class="arrow">/</span>
           <span class="ver local">{{ status.local }}</span>
         </template>
-        <span v-else-if="status.latest && !status.local" class="ver missing">未安装</span>
+        <span v-else-if="status.latest && !status.installed" class="ver missing">未安装</span>
+        <span v-else-if="status.latest && !status.local" class="ver missing">本地版本未知</span>
+        <span v-else-if="status.local" class="ver local">{{ status.local }}</span>
         <span v-else-if="checking" class="ver dim">检测中...</span>
         <button class="icon-btn" @click="refreshVersion" :disabled="checking || busy" title="刷新">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"/><path d="M20.49 15a9 9 0 0 1-14.85 3.36L1 14"/></svg>
         </button>
       </div>
-      <button class="icon-btn gear" @click="showSettings = true" title="设置">
+      <button class="icon-btn gear" @click="openSettings" :disabled="busy" title="设置">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
     </div>
@@ -26,13 +28,17 @@
     <div class="main">
       <div class="left">
         <div class="btn-group">
-          <button class="btn primary" @click="launchAll" :disabled="busy">
+          <button class="btn primary" @click="launchAll" :disabled="busy || checking">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
             启动游戏 / WeGame
           </button>
           <button class="btn" @click="launchRocomOnly" :disabled="busy">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg>
             仅启动 Helper
+          </button>
+          <button class="btn" @click="openHelperPanel" :disabled="openingPanel">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg>
+            {{ openingPanel ? "正在连接面板…" : "打开 Helper 面板" }}
           </button>
           <transition name="fade">
             <button v-if="needUpdate" class="btn accent" @click="doUpdate" :disabled="busy">
@@ -46,7 +52,7 @@
           </button>
           <div class="busy" v-if="busy">
             <div class="spin"></div>
-            <span>{{ busyText }}</span>
+            <span>{{ busyText }} {{ progress }}</span>
           </div>
         </div>
 
@@ -56,7 +62,7 @@
             <span class="release-title">更新日志</span>
             <span class="release-date" v-if="status.updated">{{ formatDate(status.updated) }}</span>
           </div>
-          <div class="release-notes" v-html="status.notes"></div>
+          <div class="release-notes" v-html="releaseNotes" @click="openReleaseLink"></div>
         </div>
       </div>
 
@@ -87,33 +93,33 @@
             <label class="field">
               <span class="label">游戏路径</span>
               <div class="row">
-                <input v-model="settings.game_path" placeholder="留空则跳过" />
+                <input v-model="draft.game_path" placeholder="留空则跳过" />
                 <button @click="browse('game_path')">...</button>
               </div>
             </label>
             <label class="field">
               <span class="label">WeGame 路径</span>
               <div class="row">
-                <input v-model="settings.wegame_path" placeholder="留空则跳过" />
+                <input v-model="draft.wegame_path" placeholder="留空则跳过" />
                 <button @click="browse('wegame_path')">...</button>
               </div>
             </label>
             <label class="field">
               <span class="label">存放父目录（自动创建 RocomHelper 子目录）</span>
               <div class="row">
-                <input v-model="settings.store_path" />
+                <input v-model="draft.store_path" />
                 <button @click="browse('store_path')">...</button>
               </div>
             </label>
             <label class="toggle-row">
               <span class="label">启动前询问更新</span>
-              <button class="toggle" :class="{ on: settings.ask_before_update }" @click="settings.ask_before_update = !settings.ask_before_update">
+              <button class="toggle" :class="{ on: draft.ask_before_update }" @click="draft.ask_before_update = !draft.ask_before_update">
                 <span class="knob"></span>
               </button>
             </label>
           </div>
           <div class="modal-foot">
-            <button class="save" @click="saveSettings">保存</button>
+            <button class="save" @click="saveSettings" :disabled="saving">保存</button>
           </div>
         </div>
       </div>
@@ -122,23 +128,43 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, nextTick } from "vue";
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
-import { open, ask } from "@tauri-apps/plugin-dialog";
+import { ref, reactive, computed, onMounted, onUnmounted, nextTick } from "vue";
+import DOMPurify from "dompurify";
+import { Launcher, events } from "./mygo";
 
-const checking = ref(false);
+const checking = ref(true);
 const busy = ref(false);
+const openingPanel = ref(false);
 const busyText = ref("");
+const progress = ref("");
 const showSettings = ref(false);
+const saving = ref(false);
 const logBox = ref(null);
 const logs = ref([]);
 const githubOk = ref(null);
+let versionRequest = 0;
 
-const status = reactive({ latest: null, local: null, updated: null, notes: null });
+const status = reactive({ latest: "", local: "", updated: "", notes: "", installed: false });
 const settings = reactive({ game_path: "", wegame_path: "", store_path: "", ask_before_update: true });
+const draft = reactive({ ...settings });
 
 const needUpdate = computed(() => status.latest && status.latest !== status.local);
+const releaseNotes = computed(() => DOMPurify.sanitize(status.notes, {
+  ALLOWED_TAGS: ["a", "b", "blockquote", "br", "code", "del", "em", "h1", "h2", "h3", "h4", "h5", "h6", "hr", "i", "li", "ol", "p", "pre", "span", "strong", "ul"],
+  ALLOWED_ATTR: ["href", "title"],
+}));
+
+async function openReleaseLink(event) {
+  const link = event.target.closest("a[href]");
+  if (!link) return;
+  event.preventDefault();
+  try {
+    const address = new URL(link.getAttribute("href"), "https://github.com/h3110w0r1d-y/rocom-helper/releases/");
+    await Launcher.openReleaseLink(address.href);
+  } catch (error) {
+    addLog("error", `打开链接失败: ${error.message}`);
+  }
+}
 
 function formatDate(iso) {
   if (!iso) return "";
@@ -153,22 +179,22 @@ function addLog(level, msg) {
 }
 
 async function checkVersion() {
+  const request = ++versionRequest;
   checking.value = true;
   try {
-    const res = await invoke("check_version");
-    status.latest = res.latest;
-    status.local = res.local;
-    status.updated = res.updated;
-    status.notes = res.notes;
+    const res = await Launcher.checkVersion();
+    if (request !== versionRequest) return;
+    Object.assign(status, res);
+    githubOk.value = res.github_ok;
     if (res.local) addLog("info", `本地: ${res.local}`);
     if (res.latest) addLog("info", `最新: ${res.latest}`);
-    if (res.latest && !res.local) addLog("warning", "未安装，需要下载");
+    if (res.latest && !res.installed) addLog("warning", "未安装，需要下载");
     else if (res.latest && res.latest !== res.local) addLog("warning", `有新版本: ${res.latest}`);
     else if (res.latest && res.latest === res.local) addLog("success", "已是最新");
   } catch (e) {
-    addLog("error", `检测失败: ${e}`);
+    if (request === versionRequest) addLog("error", `检测失败: ${e}`);
   } finally {
-    checking.value = false;
+    if (request === versionRequest) checking.value = false;
   }
 }
 
@@ -179,19 +205,34 @@ async function refreshVersion() {
 }
 
 async function loadSettings() {
-  try { Object.assign(settings, await invoke("get_settings")); }
+  try { Object.assign(settings, await Launcher.getSettings()); }
   catch (e) { addLog("error", `加载设置失败: ${e}`); }
 }
 
+function openSettings() {
+  Object.assign(draft, settings);
+  showSettings.value = true;
+}
+
 async function saveSettings() {
-  try { await invoke("save_settings", { settings: { ...settings } }); addLog("success", "设置已保存"); showSettings.value = false; }
-  catch (e) { addLog("error", `保存失败: ${e}`); }
+  saving.value = true;
+  try {
+    const previousPath = settings.store_path;
+    Object.assign(settings, await Launcher.saveSettings({ ...draft }));
+    addLog("success", "设置已保存");
+    showSettings.value = false;
+    if (settings.store_path !== previousPath) await checkVersion();
+  } catch (e) {
+    addLog("error", `保存失败: ${e}`);
+  } finally {
+    saving.value = false;
+  }
 }
 
 async function browse(field) {
   try {
-    const selected = await open({ directory: field === "store_path", multiple: false });
-    if (selected) settings[field] = selected;
+    const selected = await Launcher.browsePath(field === "store_path");
+    if (selected) draft[field] = selected;
   } catch (e) { addLog("error", `选择失败: ${e}`); }
 }
 
@@ -199,27 +240,37 @@ async function launchRocomOnly() {
   if (busy.value) return;
   busy.value = true; busyText.value = "启动中...";
   addLog("info", "启动 Rocom Helper...");
-  try { await invoke("launch_rocom"); addLog("success", "已启动"); }
+  try { await Launcher.launchRocom(); addLog("success", "已启动"); }
   catch (e) { addLog("error", `失败: ${e}`); }
   finally { busy.value = false; }
+}
+
+async function openHelperPanel() {
+  openingPanel.value = true;
+  try {
+    await Launcher.openHelperPanel();
+  } catch (error) {
+    addLog("error", error.message);
+  } finally {
+    openingPanel.value = false;
+  }
 }
 
 async function launchAll() {
   if (busy.value) return;
   if (needUpdate.value && settings.ask_before_update) { addLog("warning", "有新版本，请先更新"); return; }
-  if (!status.local && status.latest) {
-    addLog("warning", "未安装，正在下载...");
-    busy.value = true; busyText.value = "下载中...";
-    try { await invoke("download_helper"); await invoke("check_version"); addLog("success", "下载完成"); }
-    catch (e) { addLog("error", `下载失败: ${e}`); busy.value = false; return; }
-    busy.value = false;
-  }
-  busy.value = true; busyText.value = "启动中...";
-  addLog("info", "启动 Rocom Helper...");
+  busy.value = true;
   try {
-    await invoke("launch_rocom"); addLog("success", "Helper 已启动");
-    if (settings.game_path) { addLog("info", "启动游戏..."); await invoke("launch_game", { gameType: "game" }); addLog("success", "游戏已启动"); }
-    if (settings.wegame_path) { addLog("info", "启动 WeGame..."); await invoke("launch_game", { gameType: "wegame" }); addLog("success", "WeGame 已启动"); }
+    if (!status.installed && status.latest) {
+      addLog("warning", "未安装，正在下载...");
+      busyText.value = "下载中...";
+      await downloadAndRefresh();
+    }
+    busyText.value = "启动中...";
+    addLog("info", "启动 Rocom Helper...");
+    await Launcher.launchRocom(); addLog("success", "Helper 已启动");
+    if (settings.game_path) { addLog("info", "启动游戏..."); await Launcher.launchGame("game"); addLog("success", "游戏已启动"); }
+    if (settings.wegame_path) { addLog("info", "启动 WeGame..."); await Launcher.launchGame("wegame"); addLog("success", "WeGame 已启动"); }
   } catch (e) { addLog("error", `失败: ${e}`); }
   finally { busy.value = false; }
 }
@@ -228,38 +279,48 @@ async function doUpdate() {
   if (busy.value) return;
   busy.value = true; busyText.value = "更新中...";
   addLog("info", "开始更新...");
-  try { await invoke("download_helper"); await invoke("check_version"); addLog("success", "更新完成"); }
+  try { await downloadAndRefresh(); addLog("success", "更新完成"); }
   catch (e) { addLog("error", `更新失败: ${e}`); }
   finally { busy.value = false; }
 }
 
-async function testGithub() {
-  try { const ok = await invoke("test_github_connectivity"); githubOk.value = ok; return ok; }
-  catch (e) { githubOk.value = false; return false; }
+async function downloadAndRefresh() {
+  try {
+    await Launcher.downloadHelper();
+    await checkVersion();
+  } finally {
+    progress.value = "";
+  }
 }
 
 async function redownload() {
   if (busy.value) return;
-  if (status.local) {
-    const confirmed = await ask(`本地已存在 (${status.local})，是否删除并重新下载？`, { title: "确认", kind: "warning" });
-    if (!confirmed) { addLog("info", "已取消"); return; }
-    addLog("info", "删除本地文件...");
-    try { await invoke("delete_helper"); } catch (e) { addLog("error", `删除失败: ${e}`); return; }
-  } else { addLog("info", "未安装，开始下载..."); }
-  busy.value = true; busyText.value = "下载中...";
-  try { await invoke("download_helper"); await invoke("check_version"); addLog("success", "下载完成"); }
+  busy.value = true; busyText.value = "等待确认...";
+  try {
+    if (!(await Launcher.confirmRedownload())) {
+      addLog("info", "已取消");
+      return;
+    }
+    busyText.value = "下载中...";
+    await downloadAndRefresh();
+  }
   catch (e) { addLog("error", `下载失败: ${e}`); }
   finally { busy.value = false; }
 }
 
+const removeListeners = [];
 onMounted(async () => {
+  removeListeners.push(
+    events.backendLog.on(({ level, msg }) => addLog(level, msg)),
+    events.downloadProgress.on(({ downloaded, total }) => {
+      progress.value = total > 0 ? `${Math.min(100, Math.floor(100 * downloaded / total))}%` : "";
+    }),
+  );
   await loadSettings();
   addLog("info", "应用已启动");
-  listen("backend-log", (event) => { const { level, msg } = event.payload; addLog(level, msg); });
-  const ok = await testGithub();
-  if (ok) await checkVersion();
-  else addLog("error", "GitHub 不可达，请检查网络");
+  await checkVersion();
 });
+onUnmounted(() => removeListeners.forEach((remove) => remove()));
 </script>
 
 <style scoped>
