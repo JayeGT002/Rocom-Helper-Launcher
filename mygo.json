@@ -2,7 +2,7 @@
   "name": "Rocom Helper Launcher",
   "slug": "rocom-helper-launcher",
   "identifier": "com.rocom.helper-launcher",
-  "version": "1.0.0",
+  "version": "4.0.0",
   "publisher": "Rocom",
   "license": "MIT",
   "icon": "assets/icon.png",

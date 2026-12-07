@@ -1,0 +1,48 @@
+name: Build Windows release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-amd64:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install frontend dependencies
+        run: npm ci
+      - name: Test Go code
+        run: go test ./...
+      - name: Test the S5 feed
+        run: node --test internal/helperpanel/s5-feed.test.js
+      - name: Build Windows executables
+        run: npm run build
+
+      - name: Stage release files
+        shell: pwsh
+        run: |
+          $config = Get-Content -Raw mygo.json | ConvertFrom-Json
+          $build = 'build/windows-amd64'
+          $stage = 'build/release'
+          $installer = "$($config.slug)-setup-$($config.version)-amd64.exe"
+          New-Item -Path $stage -ItemType Directory -Force | Out-Null
+          Copy-Item -LiteralPath "$build/$installer" -Destination $stage
+          Copy-Item -LiteralPath "$build/$($config.name).exe" -Destination "$stage/$($config.slug).exe"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rocom-helper-launcher-windows-amd64
+          path: build/release/*.exe
+          if-no-files-found: error
